@@ -1,0 +1,298 @@
+name: AP04H3I - ZeroHero same-run checkpoints vs controlled shock
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifica-h3i:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      PYTHONUNBUFFERED: '1'
+      WANDB_MODE: disabled
+    steps:
+      - name: Preleva AP04-Crafter
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepara Python 3.10 (compatibile con BALROG)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Scarica il benchmark originale BALROG
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 https://github.com/balrog-ai/BALROG.git BALROG
+          mkdir -p risultati_AP04H3I
+          git -C BALROG rev-parse HEAD > risultati_AP04H3I/commit_BALROG.txt
+
+      - name: Installa dipendenze
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip wheel setuptools
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ./BALROG
+          balrog-post-install
+          python -m pip install 'transformers==4.51.1' 'huggingface_hub>=0.26,<1' safetensors
+
+      - name: Prepara il protocollo sperimentale AP04H3I
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > AP04H3I_zerohero_prova.py <<'PY_AP04'
+          #!/usr/bin/env python3
+          """AP04H3I: evaluate two genuine SFT checkpoints with controlled movement lockout.
+          
+          The training run is external. This script NEVER learns or updates model weights.
+          The model wrapper is taken from the released ZeroHero PPO agent; if the SFT
+          checkpoint lacks an agent_config.json, the wrapper protocol is saved and shared
+          as an explicit compatibility assumption, not a claim of author-approved eval.
+          """
+          from __future__ import annotations
+          
+          import argparse
+          import csv
+          import hashlib
+          import json
+          from collections import Counter
+          from pathlib import Path
+          import random
+          import shutil
+          import sys
+          
+          import numpy as np
+          import torch
+          from huggingface_hub import snapshot_download
+          
+          SFT = "RLMM/zerohero-crafter-5m-pretrain"
+          WRAPPER = "eteron/ZeroHero-Crafter-Text-5M-PPO-RA-63.6M-steps"
+          REVISIONS = ("epoch-02", "epoch-12")
+          SEEDS = tuple(range(82001, 82013))
+          HORIZON = 140
+          SHOCK_START = 25
+          SHOCK_END = 50
+          CRAFT_SKILLS = set("""
+          collect_coal collect_diamond collect_drink collect_iron collect_sapling
+          collect_stone collect_wood defeat_skeleton defeat_zombie eat_cow eat_plant
+          make_iron_pickaxe make_iron_sword make_stone_pickaxe make_stone_sword
+          make_wood_pickaxe make_wood_sword place_furnace place_plant place_stone
+          place_table wake_up
+          """.split())
+          REPOS = Path("zerohero_sources")
+          OUT = Path("risultati_AP04H3I")
+          
+          
+          def json_dump(path, obj):
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, default=str) + "\n")
+          
+          
+          def find_achievements(stats):
+              found = set()
+              has_achievement_field = False
+              def walk(node, under_achievement=False):
+                  nonlocal has_achievement_field
+                  if isinstance(node, dict):
+                      for k, v in node.items():
+                          k = str(k).lower()
+                          if 'achievement' in k:
+                              has_achievement_field = True
+                          skill = k.rsplit('/', 1)[-1]
+                          if skill in CRAFT_SKILLS and isinstance(v, (int, float, bool)) and v > 0:
+                              found.add(skill)
+                          walk(v, under_achievement or 'achievement' in k)
+              walk(stats)
+              return sorted(found), has_achievement_field or bool(found)
+          
+          
+          def summarize(rows, n_seeds):
+              groups = {(a,b):[r for r in rows if r['checkpoint']==a and r['condition']==b]
+                        for a in REVISIONS for b in ('normal','blocked')}
+              outcome = {}
+              for (rev, cond), values in groups.items():
+                  outcome[f'{rev}:{cond}'] = {
+                      'episodes':len(values), 'survival_to_70_rate':sum(r['survived_to_decision_70'] for r in values)/len(values),
+                      'mean_decisions':sum(r['decisions'] for r in values)/len(values),
+                      'mean_reward':sum(r['total_reward'] for r in values)/len(values),
+                      'exposed_to_lockout':sum(r['requested_moves_blocked']>0 for r in values),
+                      'total_movement_blocks':sum(r['requested_moves_blocked'] for r in values),
+                  }
+              p = lambda a,c:outcome[f'{a}:{c}']['survival_to_70_rate']
+              effect = (p('epoch-12','blocked') - p('epoch-12','normal')) - (p('epoch-02','blocked') - p('epoch-02','normal'))
+              have_skill_data = all(r['skill_data_available'] for r in rows)
+              r_values = None
+              if have_skill_data:
+                  r_values = {}
+                  for rev in REVISIONS:
+                      count = Counter(skill for row in groups[rev,'normal'] for skill in row['achievements'])
+                      r_values[rev] = {
+                          'tasks_with_at_least_25pct_world_success': sorted(k for k,v in count.items() if v>=max(1, (n_seeds+3)//4)),
+                          'success_count': dict(count),
+                      }
+              exposure = min(outcome[f'{r}:blocked']['exposed_to_lockout']/n_seeds for r in REVISIONS)
+              if exposure < 0.5:
+                  decision = 'NO_GO_SHOCK_WAS_NOT_ACTIVATED_IN_HALF_THE_EPISODES'
+              elif not have_skill_data:
+                  decision = 'NO_GO_INDEPENDENT_COMPETENCE_METRIC_NOT_AVAILABLE'
+              elif len(r_values['epoch-12']['tasks_with_at_least_25pct_world_success']) <= len(r_values['epoch-02']['tasks_with_at_least_25pct_world_success']):
+                  decision = 'NO_GO_NO_OBSERVED_REPERTOIRE_EXPANSION'
+              else:
+                  decision = 'EXPANSION_CANDIDATE_ONLY_NEEDS_INDEPENDENT_REPLICATION'
+              return {'experiment':'AP04H3I', 'method':'paired checkpoint ages and world seeds, 2x2 controlled movement lockout',
+                      'n_seeds':n_seeds, 'checkpoint_results':outcome,
+                      'survival_interaction_difference_in_differences':effect,
+                      'repertoire_25pct_if_stats_support_it':r_values,
+                      'competence_measure_available':have_skill_data,
+                      'gate':decision,
+                      'interpretation_warning':'One SFT training history, two snapshots, 12 world seeds; not causal proof of H3. Random environment divergence and borrowed prompt protocol can confound.',
+                      'external_training':'No training performed by AP04H3I'}
+          
+          
+          def main():
+              parser = argparse.ArgumentParser()
+              parser.add_argument("--balrog", type=Path, default=Path("BALROG"))
+              parser.add_argument("--seeds", type=int, default=12)
+              args = parser.parse_args()
+              torch.set_num_threads(2)
+              random.seed(8181)
+              np.random.seed(8181)
+              OUT.mkdir(exist_ok=True)
+              REPOS.mkdir(exist_ok=True)
+              adapter = Path(snapshot_download(WRAPPER, local_dir=REPOS / "wrapper",
+                      allow_patterns=["agent_config.json", "examples/agent.py", "examples/environment.py", "examples/requirements.txt"]))
+              assert (adapter / "examples/agent.py").is_file(), "Adapter unavailable"
+              assert (adapter / "examples/environment.py").is_file(), "Environment adapter unavailable"
+              protocol_file = adapter / "agent_config.json"
+              assert protocol_file.is_file(), "Source of the agent protocol not present"
+              sys.path.insert(0, str((adapter / "examples").resolve()))
+              from agent import Agent
+              from environment import make_environment
+              configs = {}
+              for rev in REVISIONS:
+                  location = Path(snapshot_download(SFT, revision=rev, local_dir=REPOS / rev,
+                              allow_patterns=["*.json", "*.safetensors", "*.txt", "tokenizer.*"]))
+                  assert (location / "model.safetensors").exists(), f"No policy weight at {rev}"
+                  native = location / "agent_config.json"
+                  if not native.exists():
+                      shutil.copyfile(protocol_file, native)
+                      configs[rev] = "borrowed_from_post_RL_wrapper"
+                  else:
+                      configs[rev] = "native_pretraining_checkpoint"
+                  cfg = json.loads(native.read_text())
+                  if cfg.get("task") != "crafter_text":
+                      raise ValueError(f"Expected Crafter text policy in {rev}: {cfg.get('task')}")
+                  if not (location / "tokenizer.json").exists():
+                      raise RuntimeError(f"Missing tokenizer for {rev}")
+                  # Secure an audit trail for weights: never modify trained parameters.
+                  configs[rev + "_sha256"] = hashlib.sha256((location / "model.safetensors").read_bytes()).hexdigest()
+              json_dump(OUT / "protocol.json", {
+                  "title": "AP04H3I two same-run checkpoints, controlled movement lockout",
+                  "source_pretraining": SFT, "source_wrapper": WRAPPER,
+                  "adapter_config_provenance": configs,
+                  "note": "If wrapper config was borrowed, this is a reproducible external adaptation, not author-certified protocol.",
+                  "seeds": list(SEEDS[:args.seeds]), "horizon": HORIZON,
+                  "shock": "During decisions 25..49, replace model-requested movement with Noop",
+                  "learning": False, "sampling": "greedy fixed weights", "measure": "baseline achievements and post-shock survival",
+                  "model_revisions": list(REVISIONS), "max_new_tokens_cap": 192,
+                  "predeclared_gate": "Any skill improvement must be checked before interpreting the resilience interaction."
+              })
+          
+              records = []
+              for rev in REVISIONS:
+                  agent = Agent.from_pretrained(str(REPOS / rev), device="cpu")
+                  agent.protocol["max_new_tokens"] = min(192, int(agent.protocol["max_new_tokens"]))
+                  for seed in SEEDS[:args.seeds]:
+                      for treatment in ("normal", "blocked"):
+                          np.random.seed(seed)
+                          random.seed(seed)
+                          torch.manual_seed(seed)
+                          env = make_environment("crafter_text", source=args.balrog.resolve(), seed=seed, horizon=HORIZON)
+                          row = {"checkpoint": rev, "seed": seed, "condition": treatment,
+                                 "total_reward": 0.0, "decisions": 0, "requested_moves_blocked": 0,
+                                 "moves_requested_in_window": 0, "reached_shock": False,
+                                 "survived_to_decision_70": False, "invalid_actions": 0,
+                                 "environment_done": False, "achievements": [], "skill_data_available": False, "stats": {}}
+                          track_path = OUT / f"trace_{rev}_{seed}_{treatment}.jsonl"
+                          try:
+                              obs = env.reset()
+                              agent.reset()
+                              with track_path.open("w") as log:
+                                  for decision_index in range(HORIZON):
+                                      # Decisive intervention starts here; the agent never sees the upcoming lockout.
+                                      planned = agent.act(obs, seed=seed * 1000 + decision_index, temperature=0.0)
+                                      action = planned.action if planned.valid else "invalid"
+                                      is_move = action.lower().strip().startswith("move")
+                                      in_window = SHOCK_START <= decision_index < SHOCK_END
+                                      if in_window:
+                                          row["reached_shock"] = True
+                                          row["moves_requested_in_window"] += int(is_move)
+                                      executing = action
+                                      if treatment == "blocked" and in_window and is_move:
+                                          executing = "Noop"
+                                          row["requested_moves_blocked"] += 1
+                                      result = env.step(executing)
+                                      done = bool(result.get("done", False))
+                                      row["decisions"] = decision_index + 1
+                                      row["total_reward"] += float(result.get("reward", 0))
+                                      row["invalid_actions"] += int(not planned.valid or result.get("invalid", False))
+                                      row["environment_done"] = done
+                                      row["stats"] = result.get("stats") or {}
+                                      log.write(json.dumps({
+                                          "decision": decision_index, "action_requested": action,
+                                          "action_executed": result.get("executed_action", executing),
+                                          "blocked": executing != action and treatment == "blocked" and is_move,
+                                          "reward": result.get("reward"), "done": done,
+                                          "stats": row["stats"] if done else None,
+                                      }, default=str) + "\n")
+                                      if done:
+                                          break
+                                      agent.observe(obs, result["executed_action"])
+                                      obs = result["observation"]
+                              row["survived_to_decision_70"] = row["decisions"] >= 70
+                              row["achievements"], row["skill_data_available"] = find_achievements(row["stats"])
+                              json_dump(OUT / f"summary_{rev}_{seed}_{treatment}.json", row)
+                              records.append(row)
+                              print(f"{rev} {seed} {treatment}: {row['decisions']} steps; {row['requested_moves_blocked']} movement blocks", flush=True)
+                          finally:
+                              env.close()
+                  del agent
+              # Keep every data point. Inferential gates and CIs are calculated separately on these CSV/JSON outputs.
+              fields = ["checkpoint", "seed", "condition", "total_reward", "decisions",
+                        "requested_moves_blocked", "moves_requested_in_window", "reached_shock",
+                        "survived_to_decision_70", "invalid_actions", "environment_done"]
+              with (OUT / "episodes.csv").open("w", newline="") as handle:
+                  writer = csv.DictWriter(handle, fieldnames=fields)
+                  writer.writeheader()
+                  for row in records:
+                      writer.writerow({k: row[k] for k in fields})
+              json_dump(OUT / 'analysis.json', summarize(records, args.seeds))
+              print(f"COMPLETED {len(records)} environment episodes. Raw files saved in {OUT}")
+          
+          if __name__ == "__main__":
+              main()
+          PY_AP04
+          python -m py_compile AP04H3I_zerohero_prova.py
+
+      - name: Esegui AP04H3I - due checkpoint per due condizioni
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile AP04H3I_zerohero_prova.py
+          python AP04H3I_zerohero_prova.py --balrog BALROG --seeds 12 \
+            2>&1 | tee risultati_AP04H3I/run.log
+
+      - name: Archivia ogni risultato anche in caso di fallimento
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AP04H3I_ZeroHero_risultati
+          if-no-files-found: warn
+          path: |
+            risultati_AP04H3I/
