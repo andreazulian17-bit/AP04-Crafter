@@ -1,0 +1,46 @@
+name: AP04H3K v1.1 single preregistered execution
+on:
+  push:
+    branches:
+      - ap04h3k-v1.1-pre-run-review
+    paths:
+      - .github/workflows/AP04H3K_one_shot_execution.yml
+permissions:
+  contents: read
+jobs:
+  preregistered_study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout frozen branch
+        uses: actions/checkout@v4
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install frozen dependencies
+        run: |
+          python -m pip install 'minigrid==3.2.0' 'numpy>=1.26,<3' 'networkx==3.4.2'
+      - name: Verify source and synthetic regression before execution
+        run: |
+          python -m py_compile AP04H3K_studio_minigrid.py
+          python AP04H3K_studio_minigrid.py --self-test
+          python tests/test_AP04H3K_matching_regression.py
+          python AP04H3K_studio_minigrid.py --smoke
+      - name: Execute the single preregistered AP04H3K v1.1 study
+        shell: bash
+        run: |
+          set -o pipefail
+          python -u AP04H3K_studio_minigrid.py --agents 24 2>&1 | tee AP04H3K_console.log
+      - name: Preserve outputs and implementation even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AP04H3K_v1.1_preregistered_results
+          if-no-files-found: warn
+          path: |
+            risultati_AP04H3K/
+            AP04H3K_studio_minigrid.py
+            tests/test_AP04H3K_matching_regression.py
+            docs/AP04H3K_emendamento_pre_esecuzione_v1.1.md
+            AP04H3K_console.log
