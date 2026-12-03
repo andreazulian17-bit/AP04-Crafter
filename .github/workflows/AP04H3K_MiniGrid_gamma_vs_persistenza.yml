@@ -403,6 +403,7 @@ jobs:
           PY_AP04H3K
           python -m py_compile AP04H3K_studio_minigrid.py
           python AP04H3K_studio_minigrid.py --self-test
+          python tests/test_AP04H3K_matching_regression.py
       - name: Verifica compatibilita dei quattro mondi MiniGrid
         run: |
           python AP04H3K_studio_minigrid.py --smoke
