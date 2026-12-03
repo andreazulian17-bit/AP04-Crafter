@@ -1,0 +1,33 @@
+name: AP04H3K preflight only - no training
+on:
+  push:
+    branches:
+      - ap04h3k-v1.1-pre-run-review
+    paths:
+      - .github/workflows/AP04H3K_preflight_only.yml
+      - AP04H3K_smoke_isolato.py
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install exact test dependencies
+        run: |
+          python -m pip install 'minigrid==3.2.0' 'numpy>=1.26,<3' 'networkx==3.4.2'
+      - name: Compile and run synthetic controls
+        run: |
+          python -m py_compile AP04H3K_studio_minigrid.py AP04H3K_smoke_isolato.py tests/test_AP04H3K_matching_regression.py
+          python AP04H3K_studio_minigrid.py --self-test
+          python tests/test_AP04H3K_matching_regression.py
+      - name: Validate MiniGrid environments and left/right remapping, no training
+        run: |
+          python AP04H3K_smoke_isolato.py
