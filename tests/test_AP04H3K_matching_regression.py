@@ -4,7 +4,7 @@ import itertools
 import random
 from pathlib import Path
 import networkx as nx
-p=Path(__file__).with_name('AP04H3K_studio_minigrid.py')
+p=Path(__file__).resolve().parents[1] / 'AP04H3K_studio_minigrid.py'
 spec=importlib.util.spec_from_file_location('study',p)
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 # Fixed synthetic case from audit; count successes out of 12.
