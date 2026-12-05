@@ -1,0 +1,66 @@
+name: GAMMA-02 Zenodo public dataset acquisition only
+on:
+  push:
+    branches:
+      - gamma02-zenodo-trajectory-audit
+    paths:
+      - .github/workflows/GAMMA02_zenodo_data_acquisition.yml
+permissions:
+  contents: read
+jobs:
+  fetch_public_data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch and verify Zenodo files, no agent training
+        shell: bash
+        run: |
+          python -m pip install requests
+          python - <<'PY'
+          import hashlib, json, pathlib, requests, time, csv
+          root=pathlib.Path("zenodo_public_17731409");root.mkdir(exist_ok=True)
+          checks={
+          "competence_No_ablation.csv":"5b34f1b7b321081fc8940997fa6f3f7d",
+          "competence_Gravity_fixed.csv":"29c786fb5bb378d65219fb18e670d2f5",
+          "competence_Friction_fixed.csv":"8291b98a2106f063c9d1b3cce391073d",
+          "competence_Pole_length_fixed.csv":"d226865ebaf91fb44237b54c1458d418",
+          "competence_Cart_mass_fixed.csv":"6bdaead08405c7d9e297b4a03726fa14",
+          "assignment_No_ablation.csv":"f6801bcf4cb21e570987f31129b89bf4",
+          "schedules_No_ablation.json":"4424a4c12c00a33fc3fed1be73a644e0"
+          }
+          report={}
+          for name,expected in checks.items():
+              url="https://zenodo.org/records/17731409/files/"+name+"?download=1"
+              for attempt in range(3):
+                  try:
+                      r=requests.get(url,timeout=35,headers={"User-Agent":"GAMMA02-research-audit/1.0"})
+                      r.raise_for_status()
+                      content=r.content
+                      got=hashlib.md5(content).hexdigest()
+                      if got!=expected: raise ValueError(f"checksum mismatch {name}: {got} expected {expected}")
+                      (root/name).write_bytes(content)
+                      report[name]={"bytes":len(content),"md5_verified":True}
+                      if name.endswith(".csv"):
+                          with (root/name).open(newline="",encoding="utf-8-sig") as f:
+                              d=csv.DictReader(f); rows=list(d)
+                              report[name].update(columns=d.fieldnames,rows=len(rows),first_rows=rows[:2])
+                      print("VERIFIED",name,len(content),flush=True)
+                      break
+                  except Exception as e:
+                      print("ATTEMPT_FAILED",name,attempt+1,type(e).__name__,str(e)[:200],flush=True)
+                      if attempt==2: report[name]={"error":str(e)}
+                      else: time.sleep(2)
+          (root/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+          print("DATASET_MANIFEST",json.dumps(report)[:10000],flush=True)
+          PY
+      - name: Preserve downloaded public files and manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GAMMA02_Zenodo_17731409_public_files
+          if-no-files-found: warn
+          path: zenodo_public_17731409/
