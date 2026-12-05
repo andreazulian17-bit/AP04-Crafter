@@ -1,0 +1,50 @@
+name: GAMMA-04 - Continuous competence trajectories (single preregistered run)
+on:
+  push:
+    branches:
+      - gamma04-continuous-trajectories-20261205
+    paths:
+      - .github/workflows/GAMMA04_one_shot.yml
+permissions:
+  contents: read
+jobs:
+  trajectory_study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout frozen experimental branch
+        uses: actions/checkout@v4
+      - name: Configure Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate preregistered artifact hashes before any experiment
+        run: |
+          echo '27d8f230147ad40d3d0a27cebe0dde9997cfc04a6053a39d898703f6b38595b2  docs/GAMMA04_protocollo_preregistrato.md' | sha256sum -c -
+          echo '23c730a9d642b776c59511ec900848e2bc6ec179cbd3fdf03d49684d04b391d8  GAMMA04_trajectory_study.py' | sha256sum -c -
+          echo '29b89b04b96687b8de8ffdd8a3bdd0f1ddd10f10ce8fd45fe4d52aeae2a937ef  AP04H3K_studio_minigrid.py' | sha256sum -c -
+      - name: Install MiniGrid and pinned dependencies
+        run: |
+          python -m pip install 'minigrid==3.2.0' 'numpy==2.4.6' 'networkx==3.4.2'
+      - name: Preflight static and synthetic controls, then MiniGrid smoke
+        run: |
+          python -m py_compile GAMMA04_trajectory_study.py AP04H3K_studio_minigrid.py
+          python GAMMA04_trajectory_study.py --self-test
+          python GAMMA04_trajectory_study.py --smoke
+      - name: Execute single GAMMA-04 continuous-trajectory measurement (NOT H3)
+        shell: bash
+        run: |
+          set -o pipefail
+          python -u GAMMA04_trajectory_study.py 2>&1 | tee GAMMA04_console.log
+      - name: Preserve data, preregistration, exact source and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GAMMA04_continuous_trajectories_results
+          if-no-files-found: warn
+          path: |
+            risultati_GAMMA04/
+            GAMMA04_console.log
+            GAMMA04_trajectory_study.py
+            AP04H3K_studio_minigrid.py
+            docs/GAMMA04_protocollo_preregistrato.md
