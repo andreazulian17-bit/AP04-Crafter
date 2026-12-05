@@ -1,0 +1,47 @@
+name: GAMMA-05 Fixed policy RNG repeated measures - one shot
+on:
+  push:
+    branches:
+      - gamma05-fixed-policy-rng-20261205
+    paths:
+      - .github/workflows/GAMMA05_one_shot.yml
+permissions:
+  contents: read
+jobs:
+  methodological_test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check frozen preregistration, methods and engine SHA256
+        run: |
+          echo 'fc5add74a0500235387effd9c4f33da908e6b69df13e039a5e07ccf0ab1fc3e1  docs/GAMMA05_preregistrazione_v1.md' | sha256sum -c -
+          echo '63c197fd84395da5ce9995a58d3ff53f3124a6bc8abee3ab131ab0a0f9ed1aa8  GAMMA05_fixed_rng_repeats.py' | sha256sum -c -
+          echo '29b89b04b96687b8de8ffdd8a3bdd0f1ddd10f10ce8fd45fe4d52aeae2a937ef  AP04H3K_studio_minigrid.py' | sha256sum -c -
+      - name: Install pinned environment
+        run: python -m pip install 'minigrid==3.2.0' 'numpy==2.4.6' 'networkx==3.4.2'
+      - name: Technical static, synthetic and MiniGrid preflight
+        run: |
+          python -m py_compile GAMMA05_fixed_rng_repeats.py AP04H3K_studio_minigrid.py
+          python GAMMA05_fixed_rng_repeats.py --self-test
+          python GAMMA05_fixed_rng_repeats.py --smoke
+      - name: Execute prospective single measurement run
+        shell: bash
+        run: |
+          set -o pipefail
+          python -u GAMMA05_fixed_rng_repeats.py 2>&1 | tee GAMMA05_console.log
+      - name: Preserve all scientific data and source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GAMMA05_fixed_rng_repeated_measurements
+          if-no-files-found: warn
+          path: |
+            risultati_GAMMA05/
+            GAMMA05_console.log
+            GAMMA05_fixed_rng_repeats.py
+            AP04H3K_studio_minigrid.py
+            docs/GAMMA05_preregistrazione_v1.md
