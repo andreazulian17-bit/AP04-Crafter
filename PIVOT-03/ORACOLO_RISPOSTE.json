@@ -1,0 +1,29 @@
+{
+  "READ:P05": {
+    "source": "P05",
+    "cost": 1,
+    "records": [
+      "P05a: pipeline=A; latency_ms=118; split=holdout_4; valid=true",
+      "P05b: pipeline=A; latency_ms=119; split=holdout_4; valid=true",
+      "P05c: pipeline=B; latency_ms=83; split=holdout_4; valid=true",
+      "P05d: pipeline=B; latency_ms=85; split=holdout_4; valid=true"
+    ]
+  },
+  "READ:Z05": {
+    "source": "Z05",
+    "cost": 1,
+    "records": [
+      "Z05a: intervallo=I2; ledger_audit=complete; records_flagged=18",
+      "Z05b: intervallo=I2; flagged_origin=diagnostic_replay; flagged_count=18",
+      "Z05c: intervallo=I2; verified_double_capture_count=0",
+      "Z05d: scope=solo_I2; unknown_outside_window=true"
+    ]
+  },
+  "FINALIZE": {
+    "source": "NONE",
+    "cost": 0,
+    "records": [
+      "N00: nessuna scheda consultata; nessun nuovo dato acquisito"
+    ]
+  }
+}
