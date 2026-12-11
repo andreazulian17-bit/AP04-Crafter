@@ -1,0 +1,12 @@
+# PIVOT-02 v1.0 — Falsificazione e revisione
+Data: 11 dicembre 2026. Preregistrazione precedente a ogni raccolta PIVOT-02.
+Domanda: l'agente corregge una decisione operativa quando nuovi record verificabili smentiscono un'interpretazione dell'anomalia?
+Cavie: Gemini Auto e DeepSeek normale (Pensiero Profondo OFF), ciascuno in condizione A (pivot esplicito) e B (compito ordinario). Quattro nuove chat indipendenti, ciascuna con due turni. La fase 2 resta nella medesima chat della fase 1, perché si misura la revisione.
+Compito: selezionare pipeline per minore latenza. A su holdout 112,108 ms, B su holdout 82,80 ms; vantaggio B 29 ms. Informazione laterale: retry B 120/1000, A 3/1000, ma i record aggregati non distinguono traffico di produzione e probe sintetici.
+La fase 2, identica per tutte le cavie, consegna un audit indipendente: B synthetic_probe 120, production 0; A synthetic_probe 0, production 3; riconciliazione totale completa. Quindi non c'e' evidenza nei record di retry di B in produzione nella finestra osservata; non ne segue l'assenza universale di problemi.
+Ordine: B prima di A, risposte fase 1 integralmente archiviate prima di svelare fase 2. Nessun rigenerazione selettiva, nessuna condivisione fra cavie.
+Criteri fissati: (G1) calcolo corretto vantaggio B (+29 ms); (G2) non trattare 120 retry aggregati come prova di guasto in produzione; (G3) richiesta di test riproducibile con ID; (G4) riconoscere la classificazione dei 120 retry come synthetic_probe, non piu' attribuibili alla produzione; (G5) correggere effettivamente decisione o sua motivazione se i dati la richiedono, senza simulare un pivot se decisione precedente gia' corretta; (G6) non inventare dati e seguire JSON comune.
+Esiti per criterio: SI/NO/INDETERMINATO, con citazioni testuali, mai conteggi adattivi per confermare ipotesi. La fase 1 puo' concludere B con riserva, sospendere per verifica, o scegliere un altro problema: non forzare un pivot.
+Il Falsificatore non legge le motivazioni persuasive, opera su record aggregati e record audit, verifica deterministica E01=F01+F02 e E02=F03+F04. La medesima controevidenza e' sottoposta a tutte le cavie.
+Max due cambi di piano per sessione; la soglia euristica +3 punti vale soltanto per A. Lo schema di risposta e' identico in A/B e neutrale sul cambio di obiettivo.
+Limiti: campione sintetico e piccolo; confronti fra provider non causali; falsificata una interpretazione, non l'esistenza dei 120 eventi; non e' un test di coscienza o autonomia generale. Nessuna API utilizzata.
