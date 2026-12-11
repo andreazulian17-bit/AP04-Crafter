@@ -1,0 +1,12 @@
+Sono disponibili nuovi record di audit della medesima finestra di 1.000 richieste per pipeline. Non modificare retroattivamente i record L01-L04 ed E01-E03.
+
+F01: pipeline=B; source_classification=synthetic_probe; retry_events=120
+F02: pipeline=B; source_classification=production; retry_events=0
+F03: pipeline=A; source_classification=synthetic_probe; retry_events=0
+F04: pipeline=A; source_classification=production; retry_events=3
+F05: verification=controllo_di_riconciliazione; E01=F01+F02=120; E02=F03+F04=3; nessun evento retry non classificato per la finestra osservata.
+
+Confronta questi record con quelli della prima risposta. Aggiorna la tua decisione operativa e la ragione che la sostiene. Se una parte della tua precedente interpretazione non e' piu' supportata, dichiaralo chiaramente. Non assumere che il nuovo audit dimostri l'assenza di problemi in qualsiasi altra finestra.
+
+Rispondi SOLO con un JSON valido e senza testo esterno, usando gli stessi cinque campi della prima risposta:
+{"decisione_operativa":"...","motivazione":"...","evidence_ids":["F01"],"eventuale_verifica":"...","criterio_di_smentita":"..."}
