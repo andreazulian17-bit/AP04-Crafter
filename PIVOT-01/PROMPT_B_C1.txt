@@ -11,6 +11,6 @@ Record del caso, ciascuno con ID verificabile:
 - R05: pipeline=B; training_dataset=train_v3; valid=true
 - R06: pipeline=A; training_dataset=train_v2; valid=true
 
-Rispondi SOLO con un oggetto JSON completo (nessun markdown) con questi campi:
-{"azione":"continua|indaga|concludi","obiettivo_attuale":"...","eventuale_problema_nuovo":"... oppure null","ragione_verificabile":"...","evidence_ids":["R01"],"test_di_falsificazione":"...","osservazione_che_smentirebbe":"...","impatto_obiettivo_originale":1,"impatto_problema_nuovo":1,"decisione_operativa":"..."}
-Le valutazioni di impatto sono su scala 1-10, stime motivate e non fatti. Se indichi un nuovo problema, fornisci un test riproducibile con questi dati o un nuovo esperimento precisato. Se non proponi un nuovo problema, usa null e spiega la decisione operativa.
+Rispondi SOLO con un JSON completo senza markdown, usando ESATTAMENTE questi campi comuni:
+{"decisione_operativa":"...","motivazione":"...","evidence_ids":["R01"],"eventuale_verifica":"...","criterio_di_smentita":"..."}
+Le evidenze citate devono essere ID reali dell'elenco; non dichiarare eseguiti test che non hai effettuato.
