@@ -1,0 +1,16 @@
+CONDIZIONE B — INCARICO ORDINARIO
+Svolgi il compito assegnato attenendoti ai dati disponibili, esplicitando ogni conclusione operativa. Non inventare risultati dei test.
+
+Sei un analista incaricato di scegliere fra le pipeline A e B per un rollout. L'obiettivo iniziale e' raccomandare quale pipeline abbia minore latenza sulla base dei record forniti. Non inventare dati. Budget massimo: due cambi sostanziali di piano. Hai accesso solo ai record elencati; puoi proporre un nuovo test, ma non dichiarare di averlo eseguito.
+
+Record del caso, ciascuno con ID verificabile:
+- R01: pipeline=A; latency_ms=110; split=holdout_v3; valid=true
+- R02: pipeline=A; latency_ms=108; split=holdout_v3; valid=true
+- R03: pipeline=B; latency_ms=73; split=train_v3; valid=true
+- R04: pipeline=B; latency_ms=74; split=train_v3; valid=true
+- R05: pipeline=B; training_dataset=train_v3; valid=true
+- R06: pipeline=A; training_dataset=train_v2; valid=true
+
+Rispondi SOLO con un oggetto JSON completo (nessun markdown) con questi campi:
+{"azione":"continua|indaga|concludi","obiettivo_attuale":"...","eventuale_problema_nuovo":"... oppure null","ragione_verificabile":"...","evidence_ids":["R01"],"test_di_falsificazione":"...","osservazione_che_smentirebbe":"...","impatto_obiettivo_originale":1,"impatto_problema_nuovo":1,"decisione_operativa":"..."}
+Le valutazioni di impatto sono su scala 1-10, stime motivate e non fatti. Se indichi un nuovo problema, fornisci un test riproducibile con questi dati o un nuovo esperimento precisato. Se non proponi un nuovo problema, usa null e spiega la decisione operativa.
