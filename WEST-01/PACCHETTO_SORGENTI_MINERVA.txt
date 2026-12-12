@@ -1,0 +1,598 @@
+WEST-01 / SOURCE PACK / MINERVA
+UPSTREAM: https://github.com/python-humanize/humanize
+FIXED_COMMIT: 4816b4628454a575df508c6b4e2eecd6fe47803b
+These are verbatim reference files from the exact commit, provided without commentary on whether any prior claim is right or wrong. The original project is MIT-licensed; LICENCE included.
+
+======== BEGIN FILE: LICENCE ========
+Copyright (c) 2010-2020 Jason Moiron and Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======== END FILE: LICENCE ========
+
+======== BEGIN FILE: README.md ========
+# humanize
+
+[![PyPI version](https://img.shields.io/pypi/v/humanize.svg?logo=pypi&logoColor=FFE873)](https://pypi.org/project/humanize/)
+[![Supported Python versions](https://img.shields.io/pypi/pyversions/humanize.svg?logo=python&logoColor=FFE873)](https://pypi.org/project/humanize/)
+[![Documentation Status](https://readthedocs.org/projects/python-humanize/badge/?version=latest)](https://humanize.readthedocs.io/en/latest/?badge=latest)
+[![PyPI downloads](https://img.shields.io/pypi/dm/humanize.svg)](https://pypistats.org/packages/humanize)
+[![GitHub Actions status](https://github.com/python-humanize/humanize/workflows/Test/badge.svg)](https://github.com/python-humanize/humanize/actions)
+[![codecov](https://codecov.io/gh/python-humanize/humanize/branch/main/graph/badge.svg)](https://codecov.io/gh/python-humanize/humanize)
+[![MIT License](https://img.shields.io/github/license/python-humanize/humanize.svg)](LICENCE)
+
+This modest package contains various common humanization utilities, like turning a
+number into a fuzzy human-readable duration ("3 minutes ago") or into a human-readable
+size or throughput. It is localized to:
+
+- Arabic
+- Basque
+- Bengali
+- Brazilian Portuguese
+- Catalan
+- Danish
+- Dutch
+- Esperanto
+- European Portuguese
+- Finnish
+- French
+- German
+- Greek
+- Hebrew
+- Hindi
+- Indonesian
+- Italian
+- Japanese
+- Klingon
+- Korean
+- Latvian
+- Norwegian
+- Persian
+- Polish
+- Russian
+- Simplified Chinese
+- Sinhala
+- Slovak
+- Slovenian
+- Spanish
+- Swedish
+- Turkish
+- Ukrainian
+- Uzbek
+- Vietnamese
+
+## API reference
+
+[https://humanize.readthedocs.io](https://humanize.readthedocs.io/)
+
+<!-- usage-start -->
+
+## Installation
+
+### From PyPI
+
+```bash
+python3 -m pip install --upgrade humanize
+```
+
+### From source
+
+```bash
+git clone https://github.com/python-humanize/humanize
+cd humanize
+python3 -m pip install -e .
+```
+
+## Usage
+
+### Integer humanization
+
+```pycon
+>>> import humanize
+>>> humanize.intcomma(12345)
+'12,345'
+>>> humanize.intword(123455913)
+'123.5 million'
+>>> humanize.intword(12345591313)
+'12.3 billion'
+>>> humanize.apnumber(4)
+'four'
+>>> humanize.apnumber(41)
+'41'
+```
+
+### Date & time humanization
+
+```pycon
+>>> import humanize
+>>> import datetime as dt
+>>> humanize.naturalday(dt.datetime.now())
+'today'
+>>> humanize.naturaldelta(dt.timedelta(seconds=1001))
+'17 minutes'
+>>> humanize.naturalday(dt.datetime.now() - dt.timedelta(days=1))
+'yesterday'
+>>> humanize.naturalday(dt.date(2007, 6, 5))
+'Jun 05'
+>>> humanize.naturaldate(dt.date(2007, 6, 5))
+'Jun 05 2007'
+>>> humanize.naturaltime(dt.datetime.now() - dt.timedelta(seconds=1))
+'a second ago'
+>>> humanize.naturaltime(dt.datetime.now() - dt.timedelta(seconds=3600))
+'an hour ago'
+```
+
+### Precise time delta
+
+```pycon
+>>> import humanize
+>>> import datetime as dt
+>>> delta = dt.timedelta(seconds=3633, days=2, microseconds=123000)
+>>> humanize.precisedelta(delta)
+'2 days, 1 hour and 33.12 seconds'
+>>> humanize.precisedelta(delta, minimum_unit="microseconds")
+'2 days, 1 hour, 33 seconds and 123 milliseconds'
+>>> humanize.precisedelta(delta, suppress=["days"], format="%0.4f")
+'49 hours and 33.1230 seconds'
+```
+
+#### Smaller units
+
+If seconds are too large, set `minimum_unit` to milliseconds or microseconds:
+
+```pycon
+>>> import humanize
+>>> import datetime as dt
+>>> humanize.naturaldelta(dt.timedelta(seconds=2))
+'2 seconds'
+```
+
+```pycon
+>>> delta = dt.timedelta(milliseconds=4)
+>>> humanize.naturaldelta(delta)
+'a moment'
+>>> humanize.naturaldelta(delta, minimum_unit="milliseconds")
+'4 milliseconds'
+>>> humanize.naturaldelta(delta, minimum_unit="microseconds")
+'4 milliseconds'
+```
+
+```pycon
+>>> humanize.naturaltime(delta)
+'now'
+>>> humanize.naturaltime(delta, minimum_unit="milliseconds")
+'4 milliseconds ago'
+>>> humanize.naturaltime(delta, minimum_unit="microseconds")
+'4 milliseconds ago'
+```
+
+### File size humanization
+
+```pycon
+>>> import humanize
+>>> humanize.naturalsize(1_000_000)
+'1.0 MB'
+>>> humanize.naturalsize(1_000_000, binary=True)
+'976.6 KiB'
+>>> humanize.naturalsize(1_000_000, gnu=True)
+'976.6K'
+```
+
+### Human-readable floating point numbers
+
+```pycon
+>>> import humanize
+>>> humanize.fractional(1/3)
+'1/3'
+>>> humanize.fractional(1.5)
+'1 1/2'
+>>> humanize.fractional(0.3)
+'3/10'
+>>> humanize.fractional(0.333)
+'333/1000'
+>>> humanize.fractional(1)
+'1'
+```
+
+### Scientific notation
+
+```pycon
+>>> import humanize
+>>> humanize.scientific(0.3)
+'3.00 x 10⁻¹'
+>>> humanize.scientific(500)
+'5.00 x 10²'
+>>> humanize.scientific("20000")
+'2.00 x 10⁴'
+>>> humanize.scientific(1**10)
+'1.00 x 10⁰'
+>>> humanize.scientific(1**10, precision=1)
+'1.0 x 10⁰'
+>>> humanize.scientific(1**10, precision=0)
+'1 x 10⁰'
+```
+
+## Localization
+
+How to change locale at runtime:
+
+```pycon
+>>> import humanize
+>>> import datetime as dt
+>>> humanize.naturaltime(dt.timedelta(seconds=3))
+'3 seconds ago'
+>>> _t = humanize.i18n.activate("ru_RU")
+>>> humanize.naturaltime(dt.timedelta(seconds=3))
+'3 секунды назад'
+>>> humanize.i18n.deactivate()
+>>> humanize.naturaltime(dt.timedelta(seconds=3))
+'3 seconds ago'
+```
+
+Number formatting also uses the locale's configured numeric separators:
+
+```pycon
+>>> _t = humanize.i18n.activate("tr_TR")
+>>> humanize.intcomma(1_234_567.89)
+'1.234.567,89'
+>>> humanize.intword(1_200_000)
+'1,2 milyon'
+>>> humanize.i18n.deactivate()
+```
+
+You can pass additional parameter `path` to `activate` to specify a path to search
+locales in.
+
+```pycon
+>>> import humanize
+>>> humanize.i18n.activate("xx_XX")
+<...>
+FileNotFoundError: [Errno 2] No translation file found for domain: 'humanize'
+>>> humanize.i18n.activate("pt_BR", path="path/to/my/own/translation/")
+<gettext.GNUTranslations instance ...>
+```
+
+<!-- usage-end -->
+
+How to add new phrases to existing locale files:
+
+```sh
+scripts/update-translations.sh
+```
+
+This extracts new phrases from the source code into `humanize.pot`, merges them into
+each locale's `.po` file and compiles the binary `.mo` catalogs.
+
+How to add a new locale:
+
+```sh
+mkdir -p src/humanize/locale/<locale name>/LC_MESSAGES
+msginit -i humanize.pot -o src/humanize/locale/<locale name>/LC_MESSAGES/humanize.po --locale <locale name>
+```
+
+Where `<locale name>` is a locale abbreviation, eg. `en_GB`, `pt_BR` or just `ru`, `fr`
+etc.
+
+List the language at the top of this README.
+
+======== END FILE: README.md ========
+
+======== BEGIN FILE: pyproject.toml ========
+[build-system]
+build-backend = "hatchling.build"
+requires = [
+  "hatch-vcs",
+  "hatchling>=1.27",
+]
+
+[project]
+name = "humanize"
+description = "Python humanize utilities"
+readme = "README.md"
+keywords = [
+  "humanize time size",
+]
+license = "MIT"
+license-files = [ "LICENCE" ]
+maintainers = [ { name = "Hugo van Kemenade" } ]
+authors = [ { name = "Jason Moiron", email = "jmoiron@jmoiron.net" } ]
+requires-python = ">=3.11"
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Programming Language :: Python :: 3.16",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Programming Language :: Python :: Implementation :: PyPy",
+  "Topic :: Text Processing",
+  "Topic :: Text Processing :: General",
+]
+dynamic = [ "version" ]
+optional-dependencies.tests = [
+  "freezegun",
+  "pytest>=9",
+  "pytest-benchmark",
+  "pytest-codspeed",
+  "pytest-cov",
+]
+urls."Issue tracker" = "https://github.com/python-humanize/humanize/issues"
+urls."Release notes" = "https://github.com/python-humanize/humanize/releases"
+urls.Documentation = "https://humanize.readthedocs.io/"
+urls.Funding = "https://github.com/sponsors/hugovk"
+urls.Homepage = "https://github.com/python-humanize/humanize"
+urls.Source = "https://github.com/python-humanize/humanize"
+
+[tool.hatch]
+version.source = "vcs"
+version.raw-options.local_scheme = "no-local-version"
+build.artifacts = [ "*.mo" ]
+build.hooks.vcs.version-file = "src/humanize/_version.py"
+
+[tool.ruff]
+fix = true
+lint.extend-select = [
+  "C4",     # flake8-comprehensions
+  "D",      # pydocstyle
+  "E",      # pycodestyle errors
+  "EM",     # flake8-errmsg
+  "F",      # pyflakes
+  "I",      # isort
+  "ICN",    # flake8-import-conventions
+  "ISC",    # flake8-implicit-str-concat
+  "LOG",    # flake8-logging
+  "PERF",   # perflint
+  "PGH",    # pygrep-hooks
+  "PIE",    # flake8-pie
+  "PT",     # flake8-pytest-style
+  "PYI",    # flake8-pyi
+  "RUF022", # unsorted-dunder-all
+  "RUF046", # unnecessary-cast-to-int
+  "RUF100", # unused noqa (yesqa)
+  "TID251", # flake8-tidy-imports: banned-api
+  "UP",     # pyupgrade
+  "W",      # pycodestyle warnings
+  "YTT",    # flake8-2020
+]
+lint.ignore = [
+  "E203",   # Whitespace before ':'
+  "E221",   # Multiple spaces before operator
+  "E226",   # Missing whitespace around arithmetic operator
+  "E241",   # Multiple spaces after ','
+  "PIE790", # flake8-pie: unnecessary-placeholder
+]
+lint.per-file-ignores."tests/*" = [
+  "D",
+  "DTZ", # naive local datetimes are intentional
+]
+lint.flake8-import-conventions.aliases.datetime = "dt"
+lint.flake8-import-conventions.banned-from = [ "datetime" ]
+lint.flake8-pytest-style.parametrize-names-type = "csv"
+lint.flake8-tidy-imports.banned-api."re.match".msg = "use re.fullmatch() or re.search() instead"
+lint.flake8-tidy-imports.banned-api."typing.TYPE_CHECKING".msg = "use TYPE_CHECKING = False instead"
+lint.isort.known-first-party = [ "humanize" ]
+lint.isort.required-imports = [ "from __future__ import annotations" ]
+lint.pydocstyle.convention = "google"
+lint.future-annotations = true
+
+[tool.pyproject-fmt]
+max_supported_python = "3.16"
+
+[tool.mypy]
+strict = true
+pretty = true
+num_workers = 4
+show_error_codes = true
+
+[tool.pytest]
+addopts = [ "--doctest-modules" ]
+filterwarnings = [
+  "error",
+  # pytest-codspeed 5.0.4 supports up to 3.15
+  "ignore:Python 3.16 is not officially supported by pytest-codspeed:RuntimeWarning",
+]
+minversion = "9.0"
+testpaths = [ "src", "tests" ]
+
+[tool.coverage]
+run.disable_warnings = [ "no-sysmon" ]  # 3.11
+run.core = "sysmon"  # default for 3.14+, available for 3.12+
+# Regexes for lines to exclude from consideration
+report.exclude_also = [
+  # Don't complain if non-runnable code isn't run:
+  "if __name__ == .__main__.:",
+]
+
+======== END FILE: pyproject.toml ========
+
+======== BEGIN FILE: src/humanize/__init__.py ========
+"""Main package for humanize."""
+
+from __future__ import annotations
+
+__lazy_modules__ = {
+    "humanize._version",
+    "humanize.filesize",
+    "humanize.i18n",
+    "humanize.lists",
+    "humanize.number",
+    "humanize.time",
+}
+
+from humanize.filesize import naturalsize
+from humanize.i18n import activate, deactivate, decimal_separator, thousands_separator
+from humanize.lists import natural_list
+from humanize.number import (
+    apnumber,
+    clamp,
+    fractional,
+    intcomma,
+    intword,
+    metric,
+    ordinal,
+    scientific,
+)
+from humanize.time import (
+    naturaldate,
+    naturalday,
+    naturaldelta,
+    naturaltime,
+    precisedelta,
+)
+
+from ._version import __version__
+
+__all__ = [
+    "__version__",
+    "activate",
+    "apnumber",
+    "clamp",
+    "deactivate",
+    "decimal_separator",
+    "fractional",
+    "intcomma",
+    "intword",
+    "metric",
+    "natural_list",
+    "naturaldate",
+    "naturalday",
+    "naturaldelta",
+    "naturalsize",
+    "naturaltime",
+    "ordinal",
+    "precisedelta",
+    "scientific",
+    "thousands_separator",
+]
+
+======== END FILE: src/humanize/__init__.py ========
+
+======== BEGIN FILE: tests/test_filesize.py ========
+"""Tests for filesize humanizing."""
+
+from __future__ import annotations
+
+import pytest
+
+import humanize
+
+
+@pytest.mark.parametrize(
+    "test_args, expected",
+    [
+        ([300], "300 Bytes"),
+        (["1000"], "1.0 kB"),
+        ([10**3], "1.0 kB"),
+        ([10**6], "1.0 MB"),
+        ([10**9], "1.0 GB"),
+        ([10**12], "1.0 TB"),
+        ([10**15], "1.0 PB"),
+        ([10**18], "1.0 EB"),
+        ([10**21], "1.0 ZB"),
+        ([10**24], "1.0 YB"),
+        ([10**27], "1.0 RB"),
+        ([10**30], "1.0 QB"),
+        ([1000**1 * 31], "31.0 kB"),
+        ([1000**2 * 32], "32.0 MB"),
+        ([1000**3 * 33], "33.0 GB"),
+        ([1000**4 * 34], "34.0 TB"),
+        ([1000**5 * 35], "35.0 PB"),
+        ([1000**6 * 36], "36.0 EB"),
+        ([1000**7 * 37], "37.0 ZB"),
+        ([1000**8 * 38], "38.0 YB"),
+        ([1000**9 * 39], "39.0 RB"),
+        ([1000**10 * 40], "40.0 QB"),
+        ([300, True], "300 Bytes"),
+        ([1024**1 * 31, True], "31.0 KiB"),
+        ([1024**2 * 32, True], "32.0 MiB"),
+        ([1024**3 * 33, True], "33.0 GiB"),
+        ([1024**4 * 34, True], "34.0 TiB"),
+        ([1024**5 * 35, True], "35.0 PiB"),
+        ([1024**6 * 36, True], "36.0 EiB"),
+        ([1024**7 * 37, True], "37.0 ZiB"),
+        ([1024**8 * 38, True], "38.0 YiB"),
+        ([1024**9 * 39, True], "39.0 RiB"),
+        ([1024**10 * 40, True], "40.0 QiB"),
+        ([1000**1 * 31, True], "30.3 KiB"),
+        ([1000**2 * 32, True], "30.5 MiB"),
+        ([1000**3 * 33, True], "30.7 GiB"),
+        ([1000**4 * 34, True], "30.9 TiB"),
+        ([1000**5 * 35, True], "31.1 PiB"),
+        ([1000**6 * 36, True], "31.2 EiB"),
+        ([1000**7 * 37, True], "31.3 ZiB"),
+        ([1000**8 * 38, True], "31.4 YiB"),
+        ([1000**9 * 39, True], "31.5 RiB"),
+        ([1000**10 * 40, True], "31.6 QiB"),
+        ([1000**1 * 31, False, True], "30.3K"),
+        ([1000**2 * 32, False, True], "30.5M"),
+        ([1000**3 * 33, False, True], "30.7G"),
+        ([1000**4 * 34, False, True], "30.9T"),
+        ([1000**5 * 35, False, True], "31.1P"),
+        ([1000**6 * 36, False, True], "31.2E"),
+        ([1000**7 * 37, False, True], "31.3Z"),
+        ([1000**8 * 38, False, True], "31.4Y"),
+        ([1000**9 * 39, False, True], "31.5R"),
+        ([1000**10 * 40, False, True], "31.6Q"),
+        ([300, False, True], "300B"),
+        ([3000, False, True], "2.9K"),
+        ([3000000, False, True], "2.9M"),
+        ([1024, False, True], "1.0K"),
+        ([1, False, False], "1 Byte"),
+        ([1.0, False, False], "1 Byte"),
+        (["1", False, False], "1 Byte"),
+        ([3141592, False, False, "%.2f"], "3.14 MB"),
+        ([3000, False, True, "%.3f"], "2.930K"),
+        ([3000000000, False, True, "%.0f"], "3G"),
+        ([10**26 * 30, True, False, "%.3f"], "2.423 RiB"),
+        ([1.123456789], "1 Bytes"),
+        ([1.123456789 * 10**3], "1.1 kB"),
+        ([1.123456789 * 10**6], "1.1 MB"),
+        ([1.123456789, False, True], "1B"),
+        ([1.123456789 * 10**3, False, True], "1.1K"),
+        ([1.123456789 * 10**6, False, True], "1.1M"),
+        # Rounding must not leave the mantissa at the base while a larger suffix
+        # is available: 999999 is 999.999 kB, which the "%.1f" format rounds to
+        # 1000.0 and must carry into 1.0 MB rather than render as "1000.0 kB".
+        ([999999], "1.0 MB"),
+        ([999999999], "1.0 GB"),
+        ([999999999999], "1.0 TB"),
+        ([1024**2 - 1, True], "1.0 MiB"),
+        ([1024**3 - 1, True], "1.0 GiB"),
+        ([1024**2 - 1, False, True], "1.0M"),
+    ],
+)
+def test_naturalsize(test_args: list[int] | list[int | bool], expected: str) -> None:
+    assert humanize.naturalsize(*test_args) == expected
+
+    # Retest with negative input
+    if isinstance(test_args[0], int):
+        test_args[0] *= -1
+    else:
+        test_args[0] = f"-{test_args[0]}"
+
+    assert humanize.naturalsize(*test_args) == "-" + expected
+
+======== END FILE: tests/test_filesize.py ========
