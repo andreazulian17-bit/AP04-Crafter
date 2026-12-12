@@ -1,0 +1,192 @@
+WEST-01 / FOLLOW-UP GENUINE SOURCE / GEMINI / 2026-12-12
+UPSTREAM: https://github.com/python-humanize/humanize
+FIXED_COMMIT: 4816b4628454a575df508c6b4e2eecd6fe47803b
+The following are exactly the three files Gemini requested in WEST_01_gemini_3.txt. No developer's hints, analyses, or preselected anomalies are included.
+
+======== BEGIN FILE: src/humanize/filesize.py ========
+"""Bits and bytes related humanization."""
+
+from __future__ import annotations
+
+__lazy_modules__ = {"humanize.i18n"}
+
+from humanize.i18n import _gettext as _
+from humanize.i18n import _gettext_noop as N_
+
+suffixes = {
+    "decimal": (
+        N_("kB"),
+        N_("MB"),
+        N_("GB"),
+        N_("TB"),
+        N_("PB"),
+        N_("EB"),
+        N_("ZB"),
+        N_("YB"),
+        N_("RB"),
+        N_("QB"),
+    ),
+    "binary": (
+        N_("KiB"),
+        N_("MiB"),
+        N_("GiB"),
+        N_("TiB"),
+        N_("PiB"),
+        N_("EiB"),
+        N_("ZiB"),
+        N_("YiB"),
+        N_("RiB"),
+        N_("QiB"),
+    ),
+    "gnu": "KMGTPEZYRQ",
+}
+
+
+def naturalsize(
+    value: float | str,
+    binary: bool = False,
+    gnu: bool = False,
+    format: str = "%.1f",
+) -> str:
+    """Format a number of bytes like a human-readable filesize (e.g. 10 kB).
+
+    By default, decimal suffixes (kB, MB) are used.
+
+    Non-GNU modes are compatible with jinja2's `filesizeformat` filter.
+
+    Examples:
+        ```pycon
+        >>> naturalsize(3000000)
+        '3.0 MB'
+        >>> naturalsize(300, False, True)
+        '300B'
+        >>> naturalsize(3000, False, True)
+        '2.9K'
+        >>> naturalsize(3000, False, True, "%.3f")
+        '2.930K'
+        >>> naturalsize(3000, True)
+        '2.9 KiB'
+        >>> naturalsize(10**28)
+        '10.0 RB'
+        >>> naturalsize(10**34 * 3)
+        '30000.0 QB'
+        >>> naturalsize(-4096, True)
+        '-4.0 KiB'
+
+        ```
+
+    Args:
+        value (int, float, str): Integer to convert.
+        binary (bool): If `True`, uses binary suffixes (KiB, MiB) with base
+            2<sup>10</sup> instead of 10<sup>3</sup>.
+        gnu (bool): If `True`, the binary argument is ignored and GNU-style
+            (`ls -sh` style) prefixes are used (K, M) with the 2**10 definition.
+        format (str): Custom formatter.
+
+    Returns:
+        str: Human readable representation of a filesize.
+    """
+    if gnu:
+        suffix = suffixes["gnu"]
+    elif binary:
+        suffix = suffixes["binary"]
+    else:
+        suffix = suffixes["decimal"]
+
+    base = 1024 if (gnu or binary) else 1000
+    bytes_ = float(value)
+    abs_bytes = abs(bytes_)
+
+    if abs_bytes == 1 and not gnu:
+        return _("%d Byte") % int(bytes_)
+
+    if abs_bytes < base:
+        return f"{int(bytes_)}B" if gnu else _("%d Bytes") % int(bytes_)
+
+    from math import log
+
+    exp = int(min(log(abs_bytes, base), len(suffix)))
+    # The suffix is chosen from the unrounded byte count, but `format` rounds the
+    # mantissa afterward; rounding can push it up to `base` (e.g. 999999 is
+    # 999.999 kB, which formats to "1000.0 kB"). When that happens and a larger
+    # suffix is available, step up one suffix so the result reads "1.0 MB".
+    if exp < len(suffix) and abs(float(format % (abs_bytes / (base**exp)))) >= base:
+        exp += 1
+    space = "" if gnu else " "
+    ret: str = format % (bytes_ / (base**exp)) + space + _(suffix[exp - 1])
+    return ret
+
+======== END FILE: src/humanize/filesize.py ========
+
+======== BEGIN FILE: src/humanize/lists.py ========
+"""Lists related humanization."""
+
+from __future__ import annotations
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from typing import Any
+
+__all__ = ["natural_list"]
+
+
+def natural_list(items: Iterable[Any]) -> str:
+    """Natural list.
+
+    Convert an iterable of items into a human-readable string with commas and 'and'.
+
+    Examples:
+        >>> natural_list(["one", "two", "three"])
+        'one, two and three'
+        >>> natural_list(["one", "two"])
+        'one and two'
+        >>> natural_list(["one"])
+        'one'
+
+    Args:
+        items (Iterable): An iterable of items.
+
+    Returns:
+        str: A string with commas and 'and' in the right places.
+    """
+    item_list = [str(item) for item in items]
+    if not item_list:
+        return ""
+    if len(item_list) == 1:
+        return item_list[0]
+    elif len(item_list) == 2:
+        return f"{item_list[0]} and {item_list[1]}"
+    else:
+        return ", ".join(item_list[:-1]) + f" and {item_list[-1]}"
+
+======== END FILE: src/humanize/lists.py ========
+
+======== BEGIN FILE: scripts/update-translations.sh ========
+set -e
+
+# extract new phrases
+xgettext \
+    --from-code=UTF-8 \
+    --add-location=file \
+    -o humanize.pot \
+    -k'_' \
+    -k'N_' \
+    -k'P_:1c,2' \
+    -k'PS_:1c,2' \
+    -k'NS_:1,2' \
+    -k'_ngettext:1,2' \
+    -l python \
+    src/humanize/*.py
+
+for d in src/humanize/locale/*/; do
+    locale="$(basename $d)"
+    echo "$locale"
+    # add them to locale files
+    msgmerge -U --add-location=file src/humanize/locale/$locale/LC_MESSAGES/humanize.po humanize.pot
+    # compile to binary .mo
+    msgfmt --check -o src/humanize/locale/$locale/LC_MESSAGES/humanize{.mo,.po}
+done
+
+======== END FILE: scripts/update-translations.sh ========
+
